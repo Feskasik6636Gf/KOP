@@ -9,6 +9,10 @@ FPS = 30
 # ---------- сцена ----------
 def reset(w=1920, h=1080, samples=12, world=(0.02, 0.02, 0.04)):
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    return setup(w, h, samples, world)
+
+
+def setup(w=1920, h=1080, samples=12, world=(0.02, 0.02, 0.04)):
     s = bpy.context.scene
     s.render.engine = "BLENDER_EEVEE"
     s.render.resolution_x, s.render.resolution_y = w, h
