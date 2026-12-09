@@ -2,3 +2,5 @@ projects/*/.3d/
 projects/*/ГОТОВО/
 projects/ref-*/
 projects/povtor/out/
+projects/povtor/ГОТОВО/
+__pycache__/

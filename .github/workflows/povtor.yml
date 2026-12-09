@@ -1,0 +1,69 @@
+name: povtor
+# Рендер двух 10-секундных роликов (projects/povtor) по частям параллельно, потом сборка со звуком.
+# Готовые видео: Actions -> запуск -> Artifacts -> "videos".
+on:
+  push:
+    paths: ["projects/povtor/**", ".github/workflows/povtor.yml"]
+  workflow_dispatch:
+jobs:
+  frames:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        clip: [cortisol, weights]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Библиотеки
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libxrender1 libxi6 libxkbcommon0 libsm6 libxxf86vm1 fonts-dejavu-core
+      - uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-5.2.5
+      - name: Blender 5.2.5
+        run: |
+          if [ ! -x ~/blender/blender ]; then
+            curl -sSfL https://download.blender.org/release/Blender5.2/blender-5.2.5-linux-x64.tar.xz | tar xJ
+            mv blender-5.2.5-linux-x64 ~/blender
+          fi
+      - name: Кадры
+        working-directory: projects/povtor
+        run: |
+          F0=$(( ${{ matrix.part }} * 30 + 1 )); F1=$(( F0 + 29 ))
+          mkdir -p out/${{ matrix.clip }}
+          if [ "${{ matrix.clip }}" = weights ]; then
+            ~/blender/blender -b h3d/.3d/hero.blend --python weights2.py -- out/weights $F0 $F1 100 2>&1 | grep -E "FRAME|Error|Traceback" || true
+          else
+            ~/blender/blender -b --factory-startup --python cortisol.py -- out/cortisol $F0 $F1 100 2>&1 | grep -E "FRAME|Error|Traceback" || true
+          fi
+          test $(ls out/${{ matrix.clip }}/*.png | wc -l) -eq 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.clip }}-${{ matrix.part }}
+          path: projects/povtor/out/${{ matrix.clip }}/*.png
+          retention-days: 3
+  video:
+    needs: frames
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { pattern: frames-cortisol-*, path: projects/povtor/out/cortisol, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: frames-weights-*, path: projects/povtor/out/weights, merge-multiple: true }
+      - name: Сборка со звуком
+        working-directory: projects/povtor
+        run: python post.py cortisol && python post.py weights
+      - name: Листы кадров
+        working-directory: projects/povtor/ГОТОВО
+        run: for f in *.mp4; do ffmpeg -v error -y -i "$f" -vf "fps=1.2,scale=480:-2,tile=4x3" -frames:v 1 "${f%.mp4}.jpg"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: videos
+          path: projects/povtor/ГОТОВО/

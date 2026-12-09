@@ -5,12 +5,10 @@ import sys, os, re, subprocess, wave
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FLAT = "/opt/auto-montage-files/auto-montage/skills/flat-3d/scripts/flat3d.py"
 SR, FPS, DUR = 48000, 30, 10.0
-src = open(FLAT, encoding="utf-8").read()
-G = {"SR": SR}
-exec(src[src.index("def synth():"):src.index("def mix(")], G)
-LIB = G["synth"]()
+sys.path.insert(0, HERE)
+from sfx import synth
+LIB = synth()
 rng = np.random.default_rng(3)
 
 
