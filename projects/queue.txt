@@ -1,0 +1,2 @@
+# имя папки в projects/ и флаги (--preview = черновик)
+primer --preview
